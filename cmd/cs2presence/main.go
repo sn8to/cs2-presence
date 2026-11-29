@@ -7,12 +7,16 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/altfoxie/drpc"
 	cs2 "github.com/sn8to/cs2-presence/pkg"
 )
 
 var client *drpc.Client
+
+var presenceStart time.Time = time.Now()
+var currentMatchStart time.Time = time.Time{}
 
 type GamestateRequest struct {
 	Provider struct {
@@ -131,6 +135,10 @@ func HandleGamestate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.Map.Name != "" {
+		if currentMatchStart.IsZero() {
+			currentMatchStart = time.Now()
+			log.Printf("detected new match start, time: %s", currentMatchStart)
+		}
 		switch s.Map.Mode {
 		case "gungameprogressive", "deathmatch":
 			if s.Provider.SteamId != s.Player.SteamId {
@@ -142,6 +150,9 @@ func HandleGamestate(w http.ResponseWriter, r *http.Request) {
 						LargeText:  s.Map.Name,
 						SmallImage: fmt.Sprintf("https://wsrv.nl/?url=https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/icons/%s_logo.svg&output=png", strings.ToLower(s.Player.Team)),
 						SmallText:  fmt.Sprintf("Playing %s", s.Player.Team),
+					},
+					Timestamps: &drpc.Timestamps{
+						Start: currentMatchStart,
 					},
 				})
 				break
@@ -155,6 +166,9 @@ func HandleGamestate(w http.ResponseWriter, r *http.Request) {
 					SmallImage: fmt.Sprintf("https://wsrv.nl/?url=https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/icons/%s_logo.svg&output=png", strings.ToLower(s.Player.Team)),
 					SmallText:  fmt.Sprintf("Playing %s", s.Player.Team),
 				},
+				Timestamps: &drpc.Timestamps{
+					Start: currentMatchStart,
+				},
 			})
 		default:
 			if s.Provider.SteamId != s.Player.SteamId {
@@ -166,6 +180,9 @@ func HandleGamestate(w http.ResponseWriter, r *http.Request) {
 						LargeText:  s.Map.Name,
 						SmallImage: fmt.Sprintf("https://wsrv.nl/?url=https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/icons/%s_logo.svg&output=png", strings.ToLower(s.Player.Team)),
 						SmallText:  fmt.Sprintf("Playing %s", s.Player.Team),
+					},
+					Timestamps: &drpc.Timestamps{
+						Start: currentMatchStart,
 					},
 				})
 				break
@@ -179,17 +196,27 @@ func HandleGamestate(w http.ResponseWriter, r *http.Request) {
 					SmallImage: fmt.Sprintf("https://wsrv.nl/?url=https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/icons/%s_logo.svg&output=png", strings.ToLower(s.Player.Team)),
 					SmallText:  fmt.Sprintf("Playing %s", s.Player.Team),
 				},
+				Timestamps: &drpc.Timestamps{
+					Start: currentMatchStart,
+				},
 			})
 		}
 	} else if s.Player.Activity == "menu" {
+		if !currentMatchStart.IsZero() {
+			currentMatchStart = time.Time{}
+			log.Printf("match end, resetting timer")
+		}
 		client.SetActivity(drpc.Activity{
 			Details: "In Menu",
+			Timestamps: &drpc.Timestamps{
+				Start: presenceStart,
+			},
 		})
 	} else {
 		log.Printf("** unhandled activity update")
 	}
 
-	log.Printf("raw request body: %s", body)
+	// log.Printf("raw request body: %s", body)
 }
 
 func CreateGamestate() {
