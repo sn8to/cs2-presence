@@ -96,7 +96,7 @@ type GamestateRequest struct {
 
 var GamemodeNames = map[string]string{
 	"competitive":        "Competitive",
-	"wingman":            "Wingman",
+	"scrimcomp2v2":       "Wingman",
 	"rush":               "Rush",
 	"casual":             "Casual",
 	"deathmatch":         "Deathmatch",
